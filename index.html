@@ -21,7 +21,19 @@ h1 span{color:var(--teal)}
 .btn{display:inline-block;background:linear-gradient(90deg,#2DE2D0,#3B6CF6);color:#06101f;font-weight:800;font-size:20px;text-decoration:none;padding:15px 44px;border-radius:18px;box-shadow:0 12px 36px rgba(34,211,197,.28)}
 .count{margin-top:14px;color:var(--text);font-weight:500}.count b{color:var(--teal);font-size:20px}
 .ver{color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
 .rate{display:inline-block;margin-top:14px;color:var(--text);text-decoration:none;font-weight:700;border:1px solid var(--teal);border-radius:14px;padding:10px 26px}
+.stars-card{max-width:380px;margin:22px auto 0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 18px 16px}
+.stars-card h2{font-size:19px;margin:0}
+.avg{color:var(--muted);font-size:15px}
+.stars{display:flex;justify-content:center;gap:2px;margin-top:6px}
+.stars button{background:none;border:0;cursor:pointer;font-size:38px;line-height:1.2;width:50px;height:52px;color:#3A4A70;font-family:inherit}
+.stars button.on{color:#FBBF24}
+.stars-card textarea{width:100%;margin-top:10px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical;min-height:76px}
+.hint{color:var(--muted);font-size:13px;margin:4px 0 10px}
+.send{border:0;cursor:pointer;font:inherit;font-weight:800;font-size:17px;color:#06101f;background:linear-gradient(90deg,#2DE2D0,#3B6CF6);border-radius:14px;padding:9px 40px}
+.send:disabled{opacity:.6}
+.msg{margin-top:8px;font-weight:700;color:var(--teal)}.msg.bad{color:#F87171}
 h2{text-align:center;font-size:26px;margin:44px 0 22px}
 .shots{display:flex;gap:18px;overflow-x:auto;padding:6px 0 16px;scroll-snap-type:x mandatory}
 .shots img{flex:0 0 auto;width:232px;border-radius:26px;border:1px solid var(--line);scroll-snap-align:center;box-shadow:0 16px 40px rgba(0,0,0,.45)}
@@ -48,6 +60,17 @@ footer small{display:block;color:var(--muted);margin-top:18px}
   <p class="count">تم تحميله <b id="n">X</b> مرة</p>
   <p class="ver" id="ver">أندرويد 10 وما فوق</p>
   <a class="rate" href="https://t.me/TECHNOVA_CHANEEL">⭐ قيّم التطبيق</a>
+  <form class="stars-card" id="rf" hidden>
+    <h2>قيّم التطبيق</h2>
+    <div class="avg" id="avg"></div>
+    <div class="stars" role="radiogroup" aria-label="تقييمك من 5"></div>
+    <div id="more" hidden>
+      <textarea id="note" maxlength="500" placeholder="ملاحظة (اختياري)" aria-label="ملاحظة (اختياري)"></textarea>
+      <p class="hint">الملاحظة بتوصل للمطوّر بس، لا تكتب معلومات شخصية.</p>
+      <button class="send" type="submit">أرسل</button>
+    </div>
+    <p class="msg" id="msg" role="status" hidden></p>
+  </form>
 </div></header>
 <main class="wrap">
   <h2>من داخل التطبيق</h2>
@@ -98,6 +121,45 @@ if (REPO) {
     if (latest) document.getElementById("ver").textContent = `الإصدار ${latest.tag_name} · أندرويد 10 وما فوق`;
   }).catch(() => {});
 }
+
+// Ratings: the card replaces the channel button only once the rating service answers.
+const RATINGS = "https://technova-ratings.technova-app.workers.dev";
+(() => {
+  const $ = id => document.getElementById(id), form = $("rf"), box = form.querySelector(".stars");
+  const load = k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const voter = load("tn-voter") || Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  save("tn-voter", voter);
+  let stars = +load("tn-stars") || 0;
+  const ratings = n => n === 1 ? "تقييم واحد" : n === 2 ? "تقييمين" : n % 100 >= 3 && n % 100 <= 10 ? `${n} تقييمات` : `${n} تقييم`;
+  const show = s => $("avg").textContent = !s.count ? "كن أول من يقيّم" : `${s.avg} من 5 · ${ratings(s.count)}`;
+  const say = (text, bad) => { const m = $("msg"); m.textContent = text; m.classList.toggle("bad", !!bad); m.hidden = !text; };
+  const paint = () => [...box.children].forEach((b, i) => { b.classList.toggle("on", i < stars); b.setAttribute("aria-checked", i + 1 === stars); });
+  for (let i = 1; i <= 5; i++) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = "★"; b.setAttribute("role", "radio"); b.setAttribute("aria-label", `${i} من 5`);
+    b.onclick = () => { stars = i; paint(); $("more").hidden = false; say(""); };
+    box.append(b);
+  }
+  paint();
+  $("note").value = load("tn-note");
+  const call = (path, body) => fetch(RATINGS + path, { signal: AbortSignal.timeout(10000), ...(body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
+  call("/stats").then(r => r.ok ? r.json() : Promise.reject()).then(s => { show(s); form.hidden = false; document.querySelector(".rate").hidden = true; }).catch(() => {});
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (!stars) return;
+    const btn = form.querySelector(".send"), note = $("note").value.trim();
+    btn.disabled = true; say("");
+    try {
+      const r = await call("/rate", { id: voter, stars, note });
+      if (r.status === 429) { say("وصلنا للحد اليومي، جرّب بكرا", true); return; }
+      if (!r.ok) throw 0;
+      show(await r.json()); save("tn-stars", stars); save("tn-note", note);
+      $("more").hidden = true; say("شكراً، وصل تقييمك");
+    } catch { say("ما وصل التقييم، جرّب مرة تانية", true); }
+    finally { btn.disabled = false; }
+  };
+})();
 </script>
 </body>
 </html>

@@ -21,6 +21,7 @@ h1 span{color:var(--teal)}
 .btn{display:inline-block;background:linear-gradient(90deg,#2DE2D0,#3B6CF6);color:#06101f;font-weight:800;font-size:20px;text-decoration:none;padding:15px 44px;border-radius:18px;box-shadow:0 12px 36px rgba(34,211,197,.28)}
 .count{margin-top:14px;color:var(--text);font-weight:500}.count b{color:var(--teal);font-size:20px}
 .ver{color:var(--muted);font-size:14px}
+.rate{display:inline-block;margin-top:14px;color:var(--text);text-decoration:none;font-weight:700;border:1px solid var(--teal);border-radius:14px;padding:10px 26px}
 h2{text-align:center;font-size:26px;margin:44px 0 22px}
 .shots{display:flex;gap:18px;overflow-x:auto;padding:6px 0 16px;scroll-snap-type:x mandatory}
 .shots img{flex:0 0 auto;width:232px;border-radius:26px;border:1px solid var(--line);scroll-snap-align:center;box-shadow:0 16px 40px rgba(0,0,0,.45)}
@@ -46,6 +47,7 @@ footer small{display:block;color:var(--muted);margin-top:18px}
   <a class="btn dl" href="#">حمّل الآن لأندرويد</a>
   <p class="count">تم تحميله <b id="n">X</b> مرة</p>
   <p class="ver" id="ver">أندرويد 10 وما فوق</p>
+  <a class="rate" href="https://t.me/TECHNOVA_CHANEEL">⭐ قيّم التطبيق</a>
 </div></header>
 <main class="wrap">
   <h2>من داخل التطبيق</h2>
@@ -91,7 +93,7 @@ if (REPO) {
   counter.hidden = true;
   fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`).then(r => r.ok ? r.json() : Promise.reject()).then(list => {
     const total = list.flatMap(r => r.assets).filter(a => a.name.endsWith(".apk")).reduce((s, a) => s + a.download_count, 0);
-    if (total > 0) { document.getElementById("n").textContent = total.toLocaleString("en"); counter.hidden = false; }
+    document.getElementById("n").textContent = total.toLocaleString("en"); counter.hidden = false;
     const latest = list.find(r => !r.draft && !r.prerelease);
     if (latest) document.getElementById("ver").textContent = `الإصدار ${latest.tag_name} · أندرويد 10 وما فوق`;
   }).catch(() => {});
